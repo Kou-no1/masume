@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>マス目・罫線PDFジェネレーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --ink:    #1a1a2e;
+    --paper:  #faf8f4;
+    --cream:  #f0ece2;
+    --accent: #c84b31;
+    --gold:   #d4a853;
+    --blue:   #2d6a8f;
+    --line:   #d0ccc0;
+    --shadow: rgba(26,26,46,0.12);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    background: var(--ink);
+    color: #fff;
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 3px solid var(--gold);
+    flex-shrink: 0;
+  }
+
+  .logo-mark {
+    width: 44px; height: 44px;
+    background: var(--gold);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-weight: 900;
+    font-size: 18px;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+  }
+  header p {
+    font-size: 11px;
+    opacity: 0.6;
+    letter-spacing: 0.04em;
+    margin-top: 2px;
+  }
+
+  /* ─── LAYOUT ─── */
+  .app-body {
+    flex: 1;
+    display: flex;
+    gap: 0;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    width: 300px;
+    flex-shrink: 0;
+    background: var(--paper);
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+    padding: 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  /* mode tabs */
+  .mode-tabs {
+    display: flex;
+    border: 2px solid var(--ink);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .mode-tab {
+    flex: 1;
+    padding: 9px 4px;
+    text-align: center;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    background: #fff;
+    border: none;
+    color: var(--ink);
+    transition: background .15s, color .15s;
+    letter-spacing: 0.02em;
+    border-right: 1px solid var(--ink);
+  }
+  .mode-tab:last-child { border-right: none; }
+  .mode-tab.active { background: var(--ink); color: #fff; }
+  .mode-tab:hover:not(.active) { background: var(--cream); }
+
+  /* section card */
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    overflow: hidden;
+    box-shadow: 0 2px 8px var(--shadow);
+  }
+
+  .card-header {
+    background: var(--ink);
+    color: #fff;
+    padding: 8px 14px;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .card-body {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .field-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.04em;
+  }
+
+  .val-badge {
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-weight: 900;
+    font-size: 13px;
+    color: var(--accent);
+    min-width: 36px;
+    text-align: right;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--line);
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 17px; height: 17px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #fff;
+    box-shadow: 0 1px 4px var(--shadow);
+    cursor: pointer;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .toggle {
+    position: relative;
+    width: 40px; height: 22px;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: var(--line);
+    border-radius: 11px;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  .toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 16px; height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform .2s;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+  .toggle input:checked + .toggle-track { background: var(--accent); }
+  .toggle input:checked + .toggle-track::after { transform: translateX(18px); }
+
+  select {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1.5px solid var(--line);
+    border-radius: 7px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+    outline: none;
+  }
+  select:focus { border-color: var(--accent); }
+
+  input[type=text], input[type=number] {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1.5px solid var(--line);
+    border-radius: 7px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px;
+    background: #fff;
+    color: var(--ink);
+    outline: none;
+  }
+  input[type=text]:focus, input[type=number]:focus { border-color: var(--accent); }
+
+  .color-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  input[type=color] {
+    width: 34px; height: 28px;
+    border: 1.5px solid var(--line);
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 2px;
+    background: #fff;
+  }
+
+  /* download btn */
+  .dl-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-weight: 900;
+    font-size: 15px;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 3px 12px rgba(200,75,49,0.35);
+    transition: transform .12s, box-shadow .12s, background .12s;
+  }
+  .dl-btn:hover { background: #b03828; transform: translateY(-1px); box-shadow: 0 5px 18px rgba(200,75,49,0.4); }
+  .dl-btn:active { transform: translateY(1px); box-shadow: 0 1px 6px rgba(200,75,49,0.3); }
+
+  /* ─── PREVIEW ─── */
+  .preview-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 24px;
+    overflow: auto;
+    background:
+      linear-gradient(45deg, #e8e4da 25%, transparent 25%),
+      linear-gradient(-45deg, #e8e4da 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #e8e4da 75%),
+      linear-gradient(-45deg, transparent 75%, #e8e4da 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    background-color: #d8d4ca;
+    gap: 14px;
+  }
+
+  .preview-label {
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: rgba(26,26,46,0.5);
+    text-transform: uppercase;
+  }
+
+  .preview-paper {
+    background: #fff;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.15);
+    position: relative;
+    transform-origin: top center;
+  }
+
+  canvas#previewCanvas {
+    display: block;
+  }
+
+  /* ─── section visibility ─── */
+  .section { display: none; }
+  .section.active { display: flex; flex-direction: column; gap: 13px; }
+
+  /* helper note */
+  .note {
+    font-size: 10.5px;
+    color: #888;
+    line-height: 1.5;
+    padding: 7px 10px;
+    background: var(--cream);
+    border-radius: 6px;
+    border-left: 3px solid var(--gold);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">📄</div>
+  <div>
+    <h1>マス目・罫線 PDF ジェネレーター</h1>
+    <p>プリント自作お助けツール — A4サイズ即書き出し</p>
+  </div>
+</header>
+
+<div class="app-body">
+
+  <!-- ─── SIDEBAR ─── -->
+  <div class="sidebar">
+
+    <!-- MODE TABS -->
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="grid" onclick="setMode('grid')">漢字マス</button>
+      <button class="mode-tab" data-mode="ruled" onclick="setMode('ruled')">罫線ノート</button>
+      <button class="mode-tab" data-mode="genkou" onclick="setMode('genkou')">原稿用紙</button>
+    </div>
+
+    <!-- ─── GRID SETTINGS ─── -->
+    <div id="sec-grid" class="section active">
+      <div class="card">
+        <div class="card-header">⊞ マスのサイズ・配置</div>
+        <div class="card-body">
+          <div class="field">
+            <div class="field-row">
+              <label>横のマス数</label>
+              <span class="val-badge" id="v-cols">10</span>
+            </div>
+            <input type="range" id="cols" min="4" max="20" value="10" oninput="update('cols')">
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label>縦の行数</label>
+              <span class="val-badge" id="v-rows">7</span>
+            </div>
+            <input type="range" id="rows" min="2" max="15" value="7" oninput="update('rows')">
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label>行間（マス間の余白）</label>
+              <span class="val-badge" id="v-rowgap">6</span>
+            </div>
+            <input type="range" id="rowgap" min="0" max="30" value="6" oninput="update('rowgap')">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">✎ 線のスタイル</div>
+        <div class="card-body">
+          <div class="toggle-row">
+            <label>十字リーダー（補助線）</label>
+            <label class="toggle">
+              <input type="checkbox" id="leader" checked onchange="renderPreview()">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="field" id="leader-style-row">
+            <label>リーダーのスタイル</label>
+            <select id="leaderStyle" onchange="renderPreview()">
+              <option value="dot">点線</option>
+              <option value="dash">破線</option>
+              <option value="solid">実線</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label>外枠の太さ</label>
+              <span class="val-badge" id="v-outerW">1.2</span>
+            </div>
+            <input type="range" id="outerW" min="5" max="40" value="12" oninput="update('outerW')">
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label>リーダーの太さ</label>
+              <span class="val-badge" id="v-leaderW">0.4</span>
+            </div>
+            <input type="range" id="leaderW" min="2" max="20" value="4" oninput="update('leaderW')">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">🎨 カラー</div>
+        <div class="card-body">
+          <div class="color-row">
+            <input type="color" id="gridColor" value="#222222" onchange="renderPreview()">
+            <label>外枠・リーダーの色</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── RULED SETTINGS ─── -->
+    <div id="sec-ruled" class="section">
+      <div class="card">
+        <div class="card-header">≡ 罫線の設定</div>
+        <div class="card-body">
+          <div class="field">
+            <div class="field-row">
+              <label>行間（mm）</label>
+              <span class="val-badge" id="v-lineH">8</span>
+            </div>
+            <input type="range" id="lineH" min="5" max="20" value="8" oninput="update('lineH')">
+          </div>
+          <div class="toggle-row">
+            <label>余白線（左マージン）</label>
+            <label class="toggle">
+              <input type="checkbox" id="marginLine" checked onchange="renderPreview()">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <label>タイトル行（上部余白）</label>
+            <label class="toggle">
+              <input type="checkbox" id="titleLine" checked onchange="renderPreview()">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label>罫線の太さ</label>
+              <span class="val-badge" id="v-ruledW">0.5</span>
+            </div>
+            <input type="range" id="ruledW" min="2" max="30" value="5" oninput="update('ruledW')">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">🎨 カラー</div>
+        <div class="card-body">
+          <div class="color-row">
+            <input type="color" id="ruledColor" value="#6699cc" onchange="renderPreview()">
+            <label>罫線の色</label>
+          </div>
+          <div class="color-row">
+            <input type="color" id="marginColor" value="#cc6666" onchange="renderPreview()">
+            <label>余白線の色</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── GENKOU SETTINGS ─── -->
+    <div id="sec-genkou" class="section">
+      <div class="card">
+        <div class="card-header">📝 原稿用紙の設定</div>
+        <div class="card-body">
+          <div class="field">
+            <label>向き</label>
+            <select id="genkouDir" onchange="renderPreview()">
+              <option value="h">横書き（200字）</option>
+              <option value="v">縦書き（200字）</option>
+            </select>
+          </div>
+          <div class="note">※ 20マス×10行＝200字の標準フォーマットで出力します</div>
+          <div class="toggle-row">
+            <label>ページ番号</label>
+            <label class="toggle">
+              <input type="checkbox" id="pageNum" onchange="renderPreview()">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">🎨 カラー</div>
+        <div class="card-body">
+          <div class="color-row">
+            <input type="color" id="genkouColor" value="#cc4444" onchange="renderPreview()">
+            <label>マス目の色</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMMON SETTINGS -->
+    <div class="card">
+      <div class="card-header">📋 共通設定</div>
+      <div class="card-body">
+        <div class="field">
+          <label>タイトル（空欄でなし）</label>
+          <input type="text" id="titleText" placeholder="例：漢字練習プリント" oninput="renderPreview()">
+        </div>
+        <div class="field">
+          <label>名前欄</label>
+          <select id="nameField" onchange="renderPreview()">
+            <option value="none">なし</option>
+            <option value="top" selected>上部に表示</option>
+            <option value="bottom">下部に表示</option>
+          </select>
+        </div>
+        <div class="field">
+          <div class="field-row">
+            <label>余白（mm）</label>
+            <span class="val-badge" id="v-margin">14</span>
+          </div>
+          <input type="range" id="margin" min="5" max="30" value="14" oninput="update('margin')">
+        </div>
+        <div class="toggle-row">
+          <label>日付欄</label>
+          <label class="toggle">
+            <input type="checkbox" id="dateField" onchange="renderPreview()">
+            <span class="toggle-track"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <button class="dl-btn" onclick="downloadPDF()">
+      <span>⬇</span> PDFをダウンロード
+    </button>
+
+  </div>
+
+  <!-- ─── PREVIEW ─── -->
+  <div class="preview-area">
+    <div class="preview-label">A4 プレビュー</div>
+    <div class="preview-paper">
+      <canvas id="previewCanvas"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── State ───────────────────────────────────
+let currentMode = 'grid';
+
+// A4: 210 × 297 mm → preview scale
+const A4_W_MM = 210, A4_H_MM = 297;
+let scale = 1;
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.mode === mode));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-' + mode).classList.add('active');
+  renderPreview();
+}
+
+// ─── Helpers ─────────────────────────────────
+function g(id) { return document.getElementById(id); }
+
+function getNum(id) { return parseFloat(g(id).value); }
+
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1,3),16)/255;
+  const gr = parseInt(hex.slice(3,5),16)/255;
+  const b = parseInt(hex.slice(5,7),16)/255;
+  return [r,gr,b];
+}
+
+function update(id) {
+  const el = g(id);
+  const v = el.value;
+  // format display value
+  const map = {
+    cols: v, rows: v, rowgap: v,
+    outerW: (v/10).toFixed(1), leaderW: (v/10).toFixed(1),
+    lineH: v, ruledW: (v/10).toFixed(1),
+    margin: v
+  };
+  if (g('v-'+id)) g('v-'+id).textContent = map[id] !== undefined ? map[id] : v;
+  renderPreview();
+}
+
+// ─── Canvas preview ──────────────────────────
+const canvas = g('previewCanvas');
+const ctx = canvas.getContext('2d');
+
+function mmToPx(mm) { return mm * scale; }
+
+function computeScale() {
+  const area = document.querySelector('.preview-area');
+  const maxH = area.clientHeight - 60;
+  const maxW = area.clientWidth  - 48;
+  const scaleH = maxH / A4_H_MM;
+  const scaleW = maxW / A4_W_MM;
+  scale = Math.min(scaleH, scaleW, 2.4);
+}
+
+function renderPreview() {
+  computeScale();
+  canvas.width  = mmToPx(A4_W_MM);
+  canvas.height = mmToPx(A4_H_MM);
+
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (currentMode === 'grid')   drawGrid(ctx, false);
+  if (currentMode === 'ruled')  drawRuled(ctx, false);
+  if (currentMode === 'genkou') drawGenkou(ctx, false);
+
+  drawCommon(ctx, false);
+}
+
+// ─── Common (title / name / date) ─────────────
+function drawCommon(ctx, isPDF) {
+  const margin = mmToPx(getNum('margin'));
+  const titleText = g('titleText').value.trim();
+  const nameField = g('nameField').value;
+  const dateField = g('dateField').checked;
+
+  ctx.fillStyle = '#1a1a2e';
+  ctx.textBaseline = 'middle';
+
+  // title
+  if (titleText) {
+    ctx.font = `bold ${mmToPx(5.5)}px 'Noto Sans JP', sans-serif`;
+    ctx.fillText(titleText, margin, margin * 0.65);
+  }
+
+  // name & date at top-right or bottom
+  const infoParts = [];
+  if (nameField === 'top') infoParts.push('名前：＿＿＿＿＿＿＿');
+  if (dateField && nameField === 'top') infoParts.push('日付：＿＿＿＿');
+
+  if (infoParts.length > 0) {
+    ctx.font = `${mmToPx(3.8)}px 'Noto Sans JP', sans-serif`;
+    ctx.textAlign = 'right';
+    const y = margin * 0.65;
+    ctx.fillText(infoParts.join('  '), canvas.width - margin, y);
+    ctx.textAlign = 'left';
+  }
+
+  if (nameField === 'bottom') {
+    ctx.font = `${mmToPx(3.6)}px 'Noto Sans JP', sans-serif`;
+    const parts = ['名前：＿＿＿＿＿＿＿'];
+    if (dateField) parts.push('日付：＿＿＿＿');
+    ctx.fillText(parts.join('    '), margin, canvas.height - margin * 0.6);
+  }
+}
+
+// ─── GRID MODE ────────────────────────────────
+function drawGrid(ctx, isPDF) {
+  const margin  = mmToPx(getNum('margin'));
+  const cols    = Math.round(getNum('cols'));
+  const rows    = Math.round(getNum('rows'));
+  const rowgap  = mmToPx(getNum('rowgap'));
+  const outerW  = getNum('outerW') / 10;
+  const leaderW = getNum('leaderW') / 10;
+  const hasLeader = g('leader').checked;
+  const leaderStyle = g('leaderStyle').value;
+  const color   = g('gridColor').value;
+
+  const titleText = g('titleText').value.trim();
+  const nameField = g('nameField').value;
+  const hasTopInfo = titleText || (nameField === 'top');
+  const topOffset = hasTopInfo ? mmToPx(10) : 0;
+  const botOffset = (nameField === 'bottom') ? mmToPx(8) : 0;
+
+  const gridW = canvas.width  - margin * 2;
+  const gridH = canvas.height - margin * 2 - topOffset - botOffset;
+
+  const cellW = gridW / cols;
+  const totalRowH = (gridH + rowgap) / rows;
+  const cellH = totalRowH - rowgap;
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = mmToPx(outerW);
+
+  for (let r = 0; r < rows; r++) {
+    const oy = margin + topOffset + r * totalRowH;
+    for (let c = 0; c < cols; c++) {
+      const ox = margin + c * cellW;
+      // outer box
+      ctx.strokeRect(ox, oy, cellW, cellH);
+
+      // leader lines
+      if (hasLeader) {
+        ctx.save();
+        ctx.lineWidth = mmToPx(leaderW);
+        ctx.strokeStyle = color;
+        if (leaderStyle === 'dot') ctx.setLineDash([mmToPx(0.5), mmToPx(1.2)]);
+        else if (leaderStyle === 'dash') ctx.setLineDash([mmToPx(1.5), mmToPx(1.2)]);
+        else ctx.setLineDash([]);
+
+        // horizontal mid
+        ctx.beginPath();
+        ctx.moveTo(ox, oy + cellH/2);
+        ctx.lineTo(ox + cellW, oy + cellH/2);
+        ctx.stroke();
+        // vertical mid
+        ctx.beginPath();
+        ctx.moveTo(ox + cellW/2, oy);
+        ctx.lineTo(ox + cellW/2, oy + cellH);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+    }
+  }
+}
+
+// ─── RULED MODE ───────────────────────────────
+function drawRuled(ctx, isPDF) {
+  const margin    = mmToPx(getNum('margin'));
+  const lineH     = mmToPx(getNum('lineH'));
+  const hasMargin = g('marginLine').checked;
+  const hasTitleLine = g('titleLine').checked;
+  const ruledW    = getNum('ruledW') / 10;
+  const lineColor = g('ruledColor').value;
+  const margColor = g('marginColor').value;
+
+  const titleText = g('titleText').value.trim();
+  const nameField = g('nameField').value;
+  const hasTopInfo = titleText || (nameField === 'top');
+  const topStart  = margin + (hasTopInfo ? mmToPx(10) : 0);
+
+  // Title / name box
+  if (hasTitleLine && hasTopInfo) {
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = mmToPx(ruledW * 2);
+    ctx.beginPath();
+    ctx.moveTo(margin, topStart);
+    ctx.lineTo(canvas.width - margin, topStart);
+    ctx.stroke();
+  }
+
+  // Ruled lines
+  ctx.strokeStyle = lineColor;
+  ctx.lineWidth = mmToPx(ruledW);
+  let y = topStart + lineH;
+  while (y <= canvas.height - margin - mmToPx(4)) {
+    ctx.beginPath();
+    ctx.moveTo(margin, y);
+    ctx.lineTo(canvas.width - margin, y);
+    ctx.stroke();
+    y += lineH;
+  }
+
+  // Top and bottom border
+  ctx.lineWidth = mmToPx(ruledW * 1.5);
+  ctx.beginPath();
+  ctx.moveTo(margin, topStart);
+  ctx.lineTo(canvas.width - margin, topStart);
+  ctx.stroke();
+
+  // Margin line
+  if (hasMargin) {
+    ctx.strokeStyle = margColor;
+    ctx.lineWidth = mmToPx(ruledW * 1.2);
+    const mx = margin + mmToPx(18);
+    ctx.beginPath();
+    ctx.moveTo(mx, topStart);
+    ctx.lineTo(mx, canvas.height - margin);
+    ctx.stroke();
+  }
+
+  // Bottom line
+  ctx.strokeStyle = lineColor;
+  ctx.lineWidth = mmToPx(ruledW * 1.5);
+  ctx.beginPath();
+  ctx.moveTo(margin, canvas.height - margin);
+  ctx.lineTo(canvas.width - margin, canvas.height - margin);
+  ctx.stroke();
+}
+
+// ─── GENKOU MODE ──────────────────────────────
+function drawGenkou(ctx, isPDF) {
+  const margin = mmToPx(getNum('margin'));
+  const color  = g('genkouColor').value;
+  const dir    = g('genkouDir').value;
+
+  const cols = 20, rows = 10;
+  ctx.strokeStyle = color;
+
+  const titleText = g('titleText').value.trim();
+  const nameField = g('nameField').value;
+  const hasTopInfo = titleText || (nameField === 'top');
+  const topOff = hasTopInfo ? mmToPx(12) : 0;
+  const botOff = (nameField === 'bottom') ? mmToPx(8) : 0;
+
+  const gridW = canvas.width  - margin * 2;
+  const gridH = canvas.height - margin * 2 - topOff - botOff;
+
+  const cellW = gridW / cols;
+  const cellH = gridH / rows;
+
+  // cells
+  ctx.lineWidth = mmToPx(0.3);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = margin + c * cellW;
+      const y = margin + topOff + r * cellH;
+      ctx.strokeRect(x, y, cellW, cellH);
+    }
+  }
+
+  // row separators (bold every 5 columns in horizontal)
+  ctx.lineWidth = mmToPx(0.7);
+  if (dir === 'h') {
+    for (let r = 0; r <= rows; r++) {
+      const y = margin + topOff + r * cellH;
+      ctx.beginPath();
+      ctx.moveTo(margin, y);
+      ctx.lineTo(canvas.width - margin, y);
+      ctx.stroke();
+    }
+    // center dot columns every row (genkou center mark)
+    ctx.fillStyle = color;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = margin + c * cellW + cellW/2;
+        const y = margin + topOff + r * cellH + cellH/2;
+        ctx.beginPath();
+        ctx.arc(x, y, mmToPx(0.25), 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // outer border
+  ctx.lineWidth = mmToPx(1.0);
+  ctx.strokeRect(margin, margin + topOff, gridW, gridH);
+
+  // page number
+  if (g('pageNum').checked) {
+    ctx.fillStyle = color;
+    ctx.font = `${mmToPx(3.5)}px 'Noto Sans JP', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('1', canvas.width/2, canvas.height - margin * 0.45);
+    ctx.textAlign = 'left';
+  }
+}
+
+// ─── PDF Download ─────────────────────────────
+async function downloadPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+  // render at high res
+  const hiScale = scale;
+  const savedScale = scale;
+  scale = 3.78; // ~1mm = 3.78px at 96dpi → precise
+  canvas.width  = A4_W_MM * scale;
+  canvas.height = A4_H_MM * scale;
+
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (currentMode === 'grid')   drawGrid(ctx, true);
+  if (currentMode === 'ruled')  drawRuled(ctx, true);
+  if (currentMode === 'genkou') drawGenkou(ctx, true);
+  drawCommon(ctx, true);
+
+  const imgData = canvas.toDataURL('image/png', 1.0);
+  doc.addImage(imgData, 'PNG', 0, 0, A4_W_MM, A4_H_MM);
+
+  const modeNames = { grid: '漢字マス', ruled: '罫線ノート', genkou: '原稿用紙' };
+  doc.save(`${modeNames[currentMode]}_プリント.pdf`);
+
+  // restore
+  scale = savedScale;
+  renderPreview();
+}
+
+// ─── Init ─────────────────────────────────────
+window.addEventListener('resize', renderPreview);
+renderPreview();
+</script>
+</body>
+</html>
